@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日本語トレーニング — 文を直す</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --surface:#ffffff; --ink:#22201c; --ink-soft:#5c574e;
+    --line:#e5e1d8; --line-strong:#d4cec1;
+    --accent:#3a6b5f; --accent-soft:#e4efe9; --accent-ink:#254a41;
+    --good:#2f7d5b; --good-bg:#e6f4ec; --bad:#b4472f; --bad-bg:#faeae4;
+    --warn:#9a7b16; --warn-bg:#f7f0da;
+    --chip:#f0eee7; --radius:14px; --shadow:0 1px 2px rgba(30,25,15,.05),0 6px 20px rgba(30,25,15,.06);
+    --mono:"SFMono-Regular",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1b1a17; --surface:#252420; --ink:#eceae3; --ink-soft:#a9a495;
+      --line:#37352f; --line-strong:#454239;
+      --accent:#6fb3a1; --accent-soft:#26332e; --accent-ink:#bfe3d8;
+      --chip:#302e29; --good:#7fce9f; --good-bg:#233028; --bad:#e79277; --bad-bg:#382723;
+      --warn:#d8bd6b; --warn-bg:#332d1c;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 26px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;
+    line-height:1.7; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:20px 18px 80px}
+  header.app{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:14px}
+  header.app h1{font-size:19px; margin:0; letter-spacing:.02em}
+  header.app .sub{color:var(--ink-soft); font-size:12.5px}
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow)}
+  .pad{padding:20px}
+
+  /* dashboard */
+  .dash{padding:14px 16px; margin-bottom:14px}
+  .dash-top{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px}
+  .lvl{display:flex; gap:6px}
+  .lvl b{font-weight:600; color:var(--ink-soft); font-size:12px; align-self:center; margin-right:2px}
+  .lvl-pill{font-size:12px; padding:2px 9px; border-radius:20px; border:1px solid var(--line-strong); color:var(--ink-soft)}
+  .lvl-pill.on{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .lvl-pill.cur{outline:2px solid var(--accent); outline-offset:1px}
+  .mastery{display:grid; gap:8px}
+  .m-row{display:grid; grid-template-columns:1fr auto; gap:6px 10px; align-items:center}
+  .m-label{font-size:12.5px; color:var(--ink-soft)}
+  .m-bar{grid-column:1/-1; height:7px; background:var(--chip); border-radius:6px; overflow:hidden}
+  .m-fill{height:100%; background:var(--accent); border-radius:6px; transition:width .5s ease}
+  .m-pct{font-variant-numeric:tabular-nums; font-size:12px; color:var(--ink-soft)}
+
+  /* filters */
+  .filters{display:flex; gap:7px; flex-wrap:wrap; margin-bottom:14px}
+  .chip-btn{font-size:12.5px; padding:5px 12px; border-radius:20px; border:1px solid var(--line-strong);
+    background:var(--surface); color:var(--ink-soft); cursor:pointer}
+  .chip-btn.on{background:var(--accent-soft); color:var(--accent-ink); border-color:var(--accent)}
+
+  /* exercise */
+  .ex-meta{display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap}
+  .badge{font-size:11px; padding:2px 8px; border-radius:6px; background:var(--chip); color:var(--ink-soft); letter-spacing:.03em}
+  .badge.type{background:var(--accent-soft); color:var(--accent-ink)}
+  .prompt{font-size:16px; font-weight:600; margin:0 0 16px}
+
+  /* reorder */
+  .reorder-line{display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; padding:8px 0}
+  .seg{display:flex; align-items:center; background:var(--chip); border:1px solid var(--line-strong);
+    border-radius:10px; overflow:hidden}
+  .seg .lab{padding:8px 12px; font-size:15px}
+  .seg .mv{border:none; background:transparent; color:var(--ink-soft); cursor:pointer; font-size:14px;
+    padding:0 8px; align-self:stretch}
+  .seg .mv:hover{background:var(--accent-soft); color:var(--accent-ink)}
+  .seg .mv:disabled{opacity:.25; cursor:default}
+  .arrow{align-self:center; color:var(--ink-soft); font-size:16px; padding:0 2px}
+  .head-seg{padding:8px 14px; font-size:15px; font-weight:600; border-radius:10px;
+    background:var(--accent); color:#fff; align-self:center}
+  .hint{font-size:12.5px; color:var(--ink-soft); margin-top:6px}
+
+  /* punctuate */
+  .punc{font-size:22px; line-height:2.2; padding:10px 4px; user-select:none}
+  .punc .ch{white-space:pre}
+  .punc .gap{display:inline-block; width:9px; height:1.6em; vertical-align:-.35em; margin:0 -1px;
+    border-radius:4px; cursor:pointer; position:relative}
+  .punc .gap:hover{background:var(--accent-soft)}
+  .punc .gap.on{width:auto}
+  .punc .gap.on::after{content:"、"; color:var(--bad); font-weight:700}
+  .punc .gap.on{background:transparent}
+
+  /* split */
+  textarea.split{width:100%; min-height:120px; resize:vertical; padding:12px 14px; font-size:15px;
+    border:1px solid var(--line-strong); border-radius:10px; background:var(--surface); color:var(--ink);
+    font-family:inherit; line-height:1.9}
+  textarea.split:focus{outline:2px solid var(--accent); border-color:var(--accent)}
+  .source-box{background:var(--chip); border-radius:10px; padding:12px 14px; font-size:16px; margin-bottom:12px}
+
+  /* actions */
+  .actions{display:flex; gap:10px; margin-top:18px; flex-wrap:wrap}
+  button.primary{background:var(--accent); color:#fff; border:none; border-radius:10px; padding:10px 22px;
+    font-size:14.5px; font-weight:600; cursor:pointer}
+  button.primary:hover{filter:brightness(1.06)}
+  button.ghost{background:transparent; color:var(--accent-ink); border:1px solid var(--line-strong);
+    border-radius:10px; padding:10px 18px; font-size:14px; cursor:pointer}
+  button.ghost:hover{background:var(--accent-soft)}
+  button:disabled{opacity:.5; cursor:default}
+
+  /* result */
+  .result{margin-top:16px; border-top:1px dashed var(--line-strong); padding-top:16px}
+  .verdict{display:flex; align-items:center; gap:10px; margin-bottom:10px}
+  .v-badge{font-size:13px; font-weight:700; padding:3px 12px; border-radius:20px}
+  .v-badge.ok{background:var(--good-bg); color:var(--good)}
+  .v-badge.ng{background:var(--bad-bg); color:var(--bad)}
+  .v-badge.part{background:var(--warn-bg); color:var(--warn)}
+  .score-line{flex:1; height:8px; background:var(--chip); border-radius:6px; overflow:hidden; min-width:80px}
+  .score-line > span{display:block; height:100%; background:var(--good); transition:width .4s}
+  .violations{list-style:none; margin:8px 0 0; padding:0; display:grid; gap:7px}
+  .violations li{font-size:13.5px; padding:8px 12px; border-radius:9px; background:var(--bad-bg); color:var(--bad)}
+  .violations li.alt{background:var(--good-bg); color:var(--good)}
+  .rule-box{margin-top:14px; background:var(--accent-soft); border-radius:11px; padding:13px 15px}
+  .rule-box .rp{font-weight:700; color:var(--accent-ink); font-size:13.5px; margin:0 0 4px}
+  .rule-box .re{font-size:13px; color:var(--ink); margin:0}
+  .rule-box .rs{font-size:11.5px; color:var(--ink-soft); margin:6px 0 0}
+  .sample-box{margin-top:12px; font-size:14px}
+  .sample-box .sb-t{font-size:12px; color:var(--ink-soft); margin-bottom:5px}
+  .sample-box .sb-v{background:var(--chip); border-radius:9px; padding:10px 13px; font-size:15px}
+  .sample-box .sb-v .s-line{display:block}
+  .empty{color:var(--ink-soft); text-align:center; padding:40px 10px}
+  footer.app{margin-top:26px; text-align:center; color:var(--ink-soft); font-size:11.5px}
+  .toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--ink); color:var(--bg);
+    padding:9px 18px; border-radius:22px; font-size:13px; opacity:0; transition:opacity .3s; pointer-events:none}
+  .toast.show{opacity:.95}
+  a.reset{color:var(--ink-soft); cursor:pointer; text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="app">
+    <h1>日本語トレーニング</h1>
+    <span class="sub">系統1「文を直す」— 修飾順序・読点・一文一義</span>
+  </header>
+
+  <section class="card dash" id="dash"></section>
+
+  <div class="filters" id="filters"></div>
+
+  <section class="card pad" id="stage"></section>
+
+  <footer class="app">
+    出題は弱点の規則へ自動で寄ります。進捗はこのブラウザに保存されます・
+    <a class="reset" id="resetBtn">進捗をリセット</a><br>
+    製作: 安藤至大 / P1: AIを使わない機械採点のみで動作
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- 課題データ（ビルドで注入） -->
+<script id="app-data" type="application/json">{"rules":{"modifier-order-long-first":{"id":"modifier-order-long-first","track":1,"principle":"長い修飾語を先に、短い修飾語を後に置くと係り受けが明確になる。","explanation":"複数の修飾語が同じ語にかかるとき、節や句のような長い修飾語を先に、単語のような短い修飾語を後に置くと、どこがどこにかかるか一意に読めます。","source":"本多勝一『日本語の作文技術』修飾の順序"},"comma-disambiguate":{"id":"comma-disambiguate","track":1,"principle":"読点は係り受けの誤読を断ち切る位置に打つ。","explanation":"読点は飾りではなく、直後の語がどこにかかるかを確定させる道具です。誤読を生む境目に打ち、不要な場所には打ちません。","source":"本多勝一『日本語の作文技術』テンの打ち方"},"one-idea-per-sentence":{"id":"one-idea-per-sentence","track":1,"principle":"一文に一つの内容だけを盛る（一文一義）。","explanation":"節が入れ子になった長い文は、主語と述語の対応を見失わせます。情報のまとまりごとに文を切ると、格段に読みやすくなります。","source":"パラグラフライティングの基本原則"},"comma-after-long-subject":{"id":"comma-after-long-subject","track":1,"principle":"長い主部や前置きの節の後に読点を打ち、主部・前提の切れ目を示す。","explanation":"修飾節を含む長い主語や、理由・条件・時間などを述べる前置きの節が続くと、どこまでが前置きでどこから主節かが見えにくくなります。その境目に読点を打つと、文の骨組みが一目で分かります。","source":"木下是雄『理科系の作文技術』ほか 読点の機能に関する整理（自作の言い換え）"},"avoid-comma-overuse":{"id":"avoid-comma-overuse","track":1,"principle":"誤読の恐れがない短い文や、係り受けを切ってはいけない位置には読点を打たない。","explanation":"読点は多ければ読みやすくなるものではありません。短い主語の後やリズムを刻むためだけの読点は、かえって流れを止めます。とりわけ連体修飾（〜する＋名詞）の途中で切ると、係り受けが分断されて読みにくくなります。必要な一点だけに絞りましょう。","source":"本多勝一『日本語の作文技術』テンの打ち方（自作の言い換え）"},"nested-clause-to-independent":{"id":"nested-clause-to-independent","track":1,"principle":"入れ子になった従属節は、独立した文に切り出す。","explanation":"「AがBがCした…と言った」のように主語が連続して入れ子になると、どの述語がどの主語に対応するか読み手が追えなくなります。内側の節から順に独立した文へ切り出すと、対応関係が一目で分かります。","source":"パラグラフライティングの基本原則(入れ子の解消)"},"subject-predicate-proximity":{"id":"subject-predicate-proximity","track":1,"principle":"主語と述語を近づけ、間に情報を詰め込みすぎない。","explanation":"主語を述べてから述語までの間に修飾節や別の情報を挟みすぎると、文末に着く頃には主語を見失います。情報のまとまりごとに文を切り、主語と述語を近づけましょう。","source":"パラグラフライティングの基本原則(主述の近接)"}},"exercises":[{"id":"r-001","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「学生」に自然にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["黒い","昨日入学したばかりの","髪の"],"head":"学生","constraints":[{"before":1,"after":0,"reason":"長い修飾語を先に"},{"before":0,"after":2,"reason":"「黒い」は「髪の」にかかる"}],"canonical":[1,0,2]},"sample":{"type":"reorder","order":[1,0,2]},"tags":["modifier"]},{"id":"r-002","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「資料」にかかる修飾語を、読みやすい順に並べ替えてください。","payload":{"type":"reorder","segments":["新しい","昨日会議で配られた","重要な"],"head":"資料","constraints":[{"before":1,"after":0,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[1,0,2]},"tags":["modifier"]},{"id":"p-001","track":1,"level":"L1","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「笑いながら」が『追いかけた』にかかる（＝笑っているのは追いかけた「私」）ように読点を打ち、逆の意味になる位置には打たないでください。","payload":{"type":"punctuate","text":"私は笑いながら逃げる彼を追いかけた","required":[6],"forbidden":[1],"slotHints":{"1":"「私は、」で切ると「笑いながら逃げるのは彼」という逆の意味に固定されます。","6":"「笑いながら」が『追いかけた』にかかることを確定させます。"}},"sample":{"type":"punctuate","slots":[6]},"tags":["comma"]},{"id":"s-001","track":1,"level":"L2","type":"split","rule_id":"one-idea-per-sentence","prompt":"入れ子になった一文を、意味を保ったまま複数の文に分けてください。","payload":{"type":"split","source":"私は田中が佐藤が提出したレポートを評価したと聞いた。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["佐藤","レポート"],"label":"佐藤がレポートを提出した"},{"keywords":["田中","評価"],"label":"田中がそれを評価した"},{"keywords":["聞"],"label":"私はそれを聞いた"}],"forbiddenPatterns":["田中が佐藤が"]},"sample":{"type":"split","sentences":["佐藤がレポートを提出した。","田中がそれを評価した。","私はそう聞いた。"]},"tags":["split"]},{"id":"r-101","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「資料」に自然にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["重要な","英語で書かれた","先週の授業で配られた"],"head":"資料","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","long-first"]},{"id":"r-102","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「メール」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["お礼の","丁寧な","昨日教授に送った"],"head":"メール","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「丁寧な」は「お礼」にかかる"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","nesting"]},{"id":"r-103","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「先輩」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["笑顔の","優しい","新歓コンパで知り合った"],"head":"先輩","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「優しい」は「笑顔」にかかる"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","nesting"]},{"id":"r-104","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「レポート」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["要約の","短い","徹夜で仕上げた"],"head":"レポート","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「短い」は「要約」にかかる"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","nesting"]},{"id":"r-105","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「発表」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["研究の","新しい","先週のゼミで報告した"],"head":"発表","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「新しい」は「研究」にかかる"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","nesting"]},{"id":"r-106","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「店長」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["職場の","厳しい","面接で私を採用してくれた"],"head":"店長","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「厳しい」は「職場」にかかる"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","nesting"]},{"id":"r-107","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「企業」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["有名な","本社が東京にある","合同説明会で出会った"],"head":"企業","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","long-first"]},{"id":"r-108","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「サークル」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["にぎやかな","毎週活動している","兄がかつて所属していた"],"head":"サークル","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","long-first"]},{"id":"r-109","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「課題」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["計算の","難しい","提出期限が今週末の"],"head":"課題","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「難しい」は「計算」にかかる"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","nesting"]},{"id":"r-110","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「教室」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["新しい","日当たりのよい","先週まで工事していた"],"head":"教室","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","long-first"]},{"id":"r-111","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「友人」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["性格の","明るい","高校時代からの付き合いである"],"head":"友人","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「明るい」は「性格」にかかる"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","nesting"]},{"id":"r-112","track":1,"level":"L1","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「部屋」にかかるよう、修飾語を並べ替えてください。","payload":{"type":"reorder","segments":["新しい","家賃の安い","駅から歩いて十分かかる"],"head":"部屋","constraints":[{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"}],"canonical":[2,1,0]},"sample":{"type":"reorder","order":[2,1,0]},"tags":["modifier","long-first"]},{"id":"r-113","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「論文」にかかるよう、4つの修飾語を並べ替えてください（唯一解）。","payload":{"type":"reorder","segments":["分野の","新しい","海外で出版された","指導教員が推薦した"],"head":"論文","constraints":[{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「新しい」は「分野」にかかる"}],"canonical":[3,2,1,0]},"sample":{"type":"reorder","order":[3,2,1,0]},"tags":["modifier","long-first"]},{"id":"r-114","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「メール」にかかるよう、4つの修飾語を並べ替えてください（唯一解）。","payload":{"type":"reorder","segments":["文面の","丁寧な","添付ファイル付きの","ゼミの連絡のために送られた"],"head":"メール","constraints":[{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「丁寧な」は「文面」にかかる"}],"canonical":[3,2,1,0]},"sample":{"type":"reorder","order":[3,2,1,0]},"tags":["modifier","long-first"]},{"id":"r-115","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「資料」にかかるよう並べ替えてください。長い修飾語の位置だけが決まります（短い語の順は自由）。","payload":{"type":"reorder","segments":["重要な","詳しい","新しい","先週の講義で配られた"],"head":"資料","constraints":[{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":1,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[3,0,1,2]},"tags":["modifier","long-first","multi"]},{"id":"r-116","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「先輩」にかかるよう並べ替えてください。2つの長い節を先に、短い語を後に置きます。","payload":{"type":"reorder","segments":["優しい","去年の合宿で親しくなった","頼れる","いつも親身になってくれる"],"head":"先輩","constraints":[{"before":1,"after":0,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"長い修飾語を先に"},{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[1,3,0,2]},"tags":["modifier","long-first","multi"]},{"id":"r-117","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「発表」にかかるよう、4つの修飾語を並べ替えてください（唯一解）。","payload":{"type":"reorder","segments":["図表の","わかりやすい","データを多く用いた","先月の学会で行われた"],"head":"発表","constraints":[{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"「わかりやすい」は「図表」にかかる"}],"canonical":[3,2,1,0]},"sample":{"type":"reorder","order":[3,2,1,0]},"tags":["modifier","long-first"]},{"id":"r-118","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「課題」にかかるよう並べ替えてください。長い節を先頭に置きます（短い語の順は自由）。","payload":{"type":"reorder","segments":["面倒な","長い","難しい","提出が来週に迫っている"],"head":"課題","constraints":[{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":1,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[3,0,1,2]},"tags":["modifier","long-first","multi"]},{"id":"r-119","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「企業」にかかるよう、4つの修飾語を並べ替えてください（唯一解）。","payload":{"type":"reorder","segments":["大手の","歴史のある","海外にも支社がある","キャリアセンターで勧められた"],"head":"企業","constraints":[{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"}],"canonical":[3,2,1,0]},"sample":{"type":"reorder","order":[3,2,1,0]},"tags":["modifier","long-first"]},{"id":"r-120","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「アルバイト」にかかるよう並べ替えてください。長い節を先に、短い語を後に置きます。","payload":{"type":"reorder","segments":["忙しい","時給が高いと評判の","新しい","駅前にある"],"head":"アルバイト","constraints":[{"before":1,"after":3,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"長い修飾語を先に"},{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[1,3,0,2]},"tags":["modifier","long-first","multi"]},{"id":"r-121","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「部屋」にかかるよう、4つの修飾語を並べ替えてください（唯一解）。","payload":{"type":"reorder","segments":["広い","明るい","駅から近い","大家さんが先月改装した"],"head":"部屋","constraints":[{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"}],"canonical":[3,2,1,0]},"sample":{"type":"reorder","order":[3,2,1,0]},"tags":["modifier","long-first"]},{"id":"r-122","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「教授」にかかるよう並べ替えてください。長い節を先頭に置きます（短い語の順は自由）。","payload":{"type":"reorder","segments":["熱心な","有名な","若手の","ゼミを担当している"],"head":"教授","constraints":[{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":1,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[3,0,1,2]},"tags":["modifier","long-first","multi"]},{"id":"r-123","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「参考書」にかかるよう、4つの修飾語を並べ替えてください（唯一解）。","payload":{"type":"reorder","segments":["良い","分厚い","図解が豊富な","先輩が試験対策に使っていた"],"head":"参考書","constraints":[{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"}],"canonical":[3,2,1,0]},"sample":{"type":"reorder","order":[3,2,1,0]},"tags":["modifier","long-first"]},{"id":"r-124","track":1,"level":"L2","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「サークル」にかかるよう並べ替えてください。2つの節を先に、短い語を後に置きます。","payload":{"type":"reorder","segments":["熱心な","全国大会の常連である","楽しい","週三回練習する"],"head":"サークル","constraints":[{"before":1,"after":3,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"長い修飾語を先に"},{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[1,3,0,2]},"tags":["modifier","long-first","multi"]},{"id":"r-125","track":1,"level":"L3","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「資料」にかかるよう並べ替えてください。長い節を先頭に、「細かい」は「文字」にかけます。","payload":{"type":"reorder","segments":["重要な","細かい","文字の","先週の授業で配布された"],"head":"資料","constraints":[{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":1,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"「細かい」は「文字」にかかる"}]},"sample":{"type":"reorder","order":[3,0,1,2]},"tags":["modifier","nesting","multi"]},{"id":"r-126","track":1,"level":"L3","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「先輩」にかかるよう並べ替えてください。2つの長い節を短い語より前に置きます。","payload":{"type":"reorder","segments":["親切な","去年のゼミで一緒だった","頼もしい","就活を手伝ってくれた"],"head":"先輩","constraints":[{"before":1,"after":0,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"長い修飾語を先に"},{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[1,3,0,2]},"tags":["modifier","long-first","multi"]},{"id":"r-127","track":1,"level":"L3","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「メール」にかかるよう並べ替えてください。長い節を先頭に、「丁寧な」は「言葉遣い」にかけます。","payload":{"type":"reorder","segments":["短い","丁寧な","言葉遣いの","締め切りの確認のために送った"],"head":"メール","constraints":[{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":1,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"「丁寧な」は「言葉遣い」にかかる"}]},"sample":{"type":"reorder","order":[3,0,1,2]},"tags":["modifier","nesting","multi"]},{"id":"r-128","track":1,"level":"L3","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「企業」にかかるよう並べ替えてください。2つの長い節を短い語より前に置きます。","payload":{"type":"reorder","segments":["有名な","説明会で強く印象に残った","大きな","若手が活躍している"],"head":"企業","constraints":[{"before":1,"after":0,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"長い修飾語を先に"},{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[1,3,0,2]},"tags":["modifier","long-first","multi"]},{"id":"r-129","track":1,"level":"L3","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「発表」にかかるよう並べ替えてください。長い節を先頭に、「新しい」は「手法」にかけます。","payload":{"type":"reorder","segments":["わかりやすい","新しい","手法の","先週のゼミで担当した"],"head":"発表","constraints":[{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":1,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"「新しい」は「手法」にかかる"}]},"sample":{"type":"reorder","order":[3,0,1,2]},"tags":["modifier","nesting","multi"]},{"id":"r-130","track":1,"level":"L3","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「アルバイト」にかかるよう並べ替えてください。2つの長い節を短い語より前に置きます。","payload":{"type":"reorder","segments":["楽しい","友人に紹介してもらった","新しい","時給がとても高い"],"head":"アルバイト","constraints":[{"before":1,"after":0,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"長い修飾語を先に"},{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[1,3,0,2]},"tags":["modifier","long-first","multi"]},{"id":"r-131","track":1,"level":"L3","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「部屋」にかかるよう並べ替えてください。長い節を先頭に、「広い」は「窓」にかけます。","payload":{"type":"reorder","segments":["新しい","広い","窓の","先月引っ越したばかりの"],"head":"部屋","constraints":[{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":1,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"「広い」は「窓」にかかる"}]},"sample":{"type":"reorder","order":[3,0,1,2]},"tags":["modifier","nesting","multi"]},{"id":"r-132","track":1,"level":"L3","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「課題」にかかるよう並べ替えてください。2つの長い節を短い語より前に置きます。","payload":{"type":"reorder","segments":["面倒な","来週までに提出しなければならない","難しい","複数の資料を読む必要がある"],"head":"課題","constraints":[{"before":1,"after":0,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"長い修飾語を先に"},{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"}]},"sample":{"type":"reorder","order":[1,3,0,2]},"tags":["modifier","long-first","multi"]},{"id":"r-133","track":1,"level":"L3","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「教授」にかかるよう並べ替えてください。長い節を先頭に、「優しい」は「人柄」にかけます。","payload":{"type":"reorder","segments":["有名な","優しい","人柄の","統計学の授業を担当している"],"head":"教授","constraints":[{"before":3,"after":0,"reason":"長い修飾語を先に"},{"before":3,"after":1,"reason":"長い修飾語を先に"},{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":1,"after":2,"reason":"「優しい」は「人柄」にかかる"}]},"sample":{"type":"reorder","order":[3,0,1,2]},"tags":["modifier","nesting","multi"]},{"id":"r-134","track":1,"level":"L4","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「資料」にかかるよう、4つの修飾語を並べ替えてください（唯一解）。","payload":{"type":"reorder","segments":["分厚い","表紙の","赤い","先輩が去年の講義で使った"],"head":"資料","constraints":[{"before":3,"after":2,"reason":"長い節を先頭に"},{"before":2,"after":1,"reason":"「赤い」は「表紙」にかかる"},{"before":1,"after":0,"reason":"「赤い表紙の」を短い「分厚い」より前に（長い順）"}],"canonical":[3,2,1,0]},"sample":{"type":"reorder","order":[3,2,1,0]},"tags":["modifier","nesting","long-first"]},{"id":"r-135","track":1,"level":"L4","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「発表」にかかるよう、4つの修飾語を並べ替えてください（唯一解）。","payload":{"type":"reorder","segments":["丁寧な","図表の","わかりやすい","友人が先日の授業でほめられた"],"head":"発表","constraints":[{"before":3,"after":2,"reason":"長い節を先頭に"},{"before":2,"after":1,"reason":"「わかりやすい」は「図表」にかかる"},{"before":1,"after":0,"reason":"「わかりやすい図表の」を短い「丁寧な」より前に（長い順）"}],"canonical":[3,2,1,0]},"sample":{"type":"reorder","order":[3,2,1,0]},"tags":["modifier","nesting","long-first"]},{"id":"r-136","track":1,"level":"L4","type":"reorder","rule_id":"modifier-order-long-first","prompt":"「企業」にかかるよう、4つの修飾語を並べ替えてください（唯一解）。","payload":{"type":"reorder","segments":["有名な","成長中の","海外にも展開している","キャリア相談で勧められた"],"head":"企業","constraints":[{"before":3,"after":2,"reason":"長い修飾語を先に"},{"before":2,"after":1,"reason":"長い修飾語を先に"},{"before":1,"after":0,"reason":"長い修飾語を先に"}],"canonical":[3,2,1,0]},"sample":{"type":"reorder","order":[3,2,1,0]},"tags":["modifier","long-first"]},{"id":"p-101","track":1,"level":"L1","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「笑って」が「許した」にかかるように、読点を1つ打ってください。","payload":{"type":"punctuate","text":"私は笑って謝る後輩を許した","required":[4],"forbidden":[],"slotHints":{"4":"「笑って」を『許した』に結び付け、後輩が笑っているという誤読を防ぎます。"}},"sample":{"type":"punctuate","slots":[4]},"tags":["comma"]},{"id":"p-102","track":1,"level":"L1","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「急いで」が「追いかけた」にかかるように、読点を1つ打ってください。","payload":{"type":"punctuate","text":"彼女は急いで教室を出た学生を追いかけた","required":[5],"forbidden":[],"slotHints":{"5":"「急いで」を『追いかけた』に結び付け、学生が急いで出たという誤読を防ぎます。"}},"sample":{"type":"punctuate","slots":[5]},"tags":["comma"]},{"id":"p-103","track":1,"level":"L1","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「泣いて」が「呼び止めた」にかかるように、読点を1つ打ってください。","payload":{"type":"punctuate","text":"母は泣いて帰る娘を呼び止めた","required":[4],"forbidden":[],"slotHints":{"4":"「泣いて」を『呼び止めた』に結び付け、娘が泣いて帰るという誤読を防ぎます。"}},"sample":{"type":"punctuate","slots":[4]},"tags":["comma"]},{"id":"p-104","track":1,"level":"L1","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「慌てて」が「追いかけた」にかかるように、読点を1つ打ってください。","payload":{"type":"punctuate","text":"私は慌てて逃げる虫を追いかけた","required":[4],"forbidden":[],"slotHints":{"4":"「慌てて」を『追いかけた』に結び付け、虫が慌てて逃げるという誤読を防ぎます。"}},"sample":{"type":"punctuate","slots":[4]},"tags":["comma"]},{"id":"p-105","track":1,"level":"L1","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「黙って」が「見つめた」にかかるように、読点を1つ打ってください。","payload":{"type":"punctuate","text":"彼は黙ってうつむく友人を見つめた","required":[4],"forbidden":[],"slotHints":{"4":"「黙って」を『見つめた』に結び付け、友人が黙るという誤読を防ぎます。"}},"sample":{"type":"punctuate","slots":[4]},"tags":["comma"]},{"id":"p-106","track":1,"level":"L1","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"前置きの節の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"締め切りが近づいてきたので私は焦り始めた","required":[12],"forbidden":[],"slotHints":{"12":"理由を述べる前置きの節と主節の境目を示します。"}},"sample":{"type":"punctuate","slots":[12]},"tags":["comma"]},{"id":"p-107","track":1,"level":"L1","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"前置きの節の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"資料が多すぎたため発表の時間が足りなくなった","required":[8],"forbidden":[],"slotHints":{"8":"原因を述べる前置きの節が終わる位置に打ちます。"}},"sample":{"type":"punctuate","slots":[8]},"tags":["comma"]},{"id":"p-108","track":1,"level":"L1","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"長い主部の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"この授業を担当している先生はとても厳しい","required":[13],"forbidden":[],"slotHints":{"13":"修飾節を含む長い主部が終わり、述部が始まる境目を示します。"}},"sample":{"type":"punctuate","slots":[13]},"tags":["comma"]},{"id":"p-109","track":1,"level":"L1","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"前置きの節の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"初めてのアルバイトだったので私はとても緊張した","required":[13],"forbidden":[],"slotHints":{"13":"理由の前置きが終わる位置に打ち、主節との境目を示します。"}},"sample":{"type":"punctuate","slots":[13]},"tags":["comma"]},{"id":"p-110","track":1,"level":"L1","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"条件を述べる前置きの節の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"明日までに提出できなければ単位はもらえない","required":[12],"forbidden":[],"slotHints":{"12":"条件節が終わる位置に打ち、結論との境目を示します。"}},"sample":{"type":"punctuate","slots":[12]},"tags":["comma"]},{"id":"p-111","track":1,"level":"L1","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"誤読の恐れがない文です。不要な読点は打たないでください（打つ必要がなければ何も打ちません）。","payload":{"type":"punctuate","text":"私は今日図書館で勉強した","required":[],"forbidden":[1,3],"slotHints":{"1":"短い主語の後に読点は要りません。","3":"誤読の恐れがなく、ここも不要です。"}},"sample":{"type":"punctuate","slots":[]},"tags":["comma"]},{"id":"p-112","track":1,"level":"L1","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"誤読の恐れがない文です。不要な読点は打たないでください。","payload":{"type":"punctuate","text":"彼は毎朝走って体を鍛えている","required":[],"forbidden":[1,3],"slotHints":{"1":"短い主語の後に読点は不要です。","3":"リズムを刻むだけの読点は打ちません。"}},"sample":{"type":"punctuate","slots":[]},"tags":["comma"]},{"id":"p-113","track":1,"level":"L1","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"必要な読点だけを打ち、不要な読点は打たないでください。","payload":{"type":"punctuate","text":"課題は難しかったが何とか終わらせた","required":[8],"forbidden":[2],"slotHints":{"2":"短い主語の後に読点は不要です。","8":"逆接の節が終わる位置には読点を打ちます。"}},"sample":{"type":"punctuate","slots":[8]},"tags":["comma"]},{"id":"p-114","track":1,"level":"L1","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"誤読の恐れがない文です。不要な読点は打たないでください。","payload":{"type":"punctuate","text":"私は先輩に相談してから決めることにした","required":[],"forbidden":[1,4],"slotHints":{"1":"短い主語の後に読点は不要です。","4":"誤読の恐れがなく、ここも不要です。"}},"sample":{"type":"punctuate","slots":[]},"tags":["comma"]},{"id":"p-115","track":1,"level":"L2","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「必死で」が「追いかけた」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"私は必死で逃げる犯人を追いかけた","required":[4],"forbidden":[1],"slotHints":{"1":"ここで切ると「犯人が必死で逃げる」という別の意味に寄ります。","4":"「必死で」を『追いかけた』に結び付けます。"}},"sample":{"type":"punctuate","slots":[4]},"tags":["comma"]},{"id":"p-116","track":1,"level":"L2","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「落ち着いて」が「誘導した」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"係員は落ち着いて騒ぐ乗客を誘導した","required":[7],"forbidden":[2],"slotHints":{"2":"ここで切ると「乗客が落ち着いて騒ぐ」という別の意味に寄ります。","7":"「落ち着いて」を『誘導した』に結び付けます。"}},"sample":{"type":"punctuate","slots":[7]},"tags":["comma"]},{"id":"p-117","track":1,"level":"L2","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「優しく」が「答えた」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"先生は優しく質問する生徒に答えた","required":[5],"forbidden":[2],"slotHints":{"2":"ここで切ると「生徒が優しく質問する」という別の意味に寄ります。","5":"「優しく」を『答えた』に結び付けます。"}},"sample":{"type":"punctuate","slots":[5]},"tags":["comma"]},{"id":"p-118","track":1,"level":"L2","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「笑顔で」が「見ていた」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"母は笑顔で写真を撮る父を見ていた","required":[4],"forbidden":[1],"slotHints":{"1":"ここで切ると「父が笑顔で写真を撮る」という別の意味に寄ります。","4":"「笑顔で」を『見ていた』に結び付けます。"}},"sample":{"type":"punctuate","slots":[4]},"tags":["comma"]},{"id":"p-119","track":1,"level":"L2","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「あわてて」が「頭を下げた」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"彼女はあわてて教室に入る先生に頭を下げた","required":[6],"forbidden":[2],"slotHints":{"2":"ここで切ると「先生があわてて入る」という別の意味に寄ります。","6":"「あわてて」を『頭を下げた』に結び付けます。"}},"sample":{"type":"punctuate","slots":[6]},"tags":["comma"]},{"id":"p-120","track":1,"level":"L2","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"長い修飾句を含む部分の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"私が去年の夏に応募した企業から連絡が来た","required":[14],"forbidden":[],"slotHints":{"14":"修飾節を含む長い前置き部分が終わる位置に打ちます。"}},"sample":{"type":"punctuate","slots":[14]},"tags":["comma"]},{"id":"p-121","track":1,"level":"L2","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"前置きの節の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"電車が遅れてしまったので私は約束の時間に間に合わなかった","required":[11],"forbidden":[],"slotHints":{"11":"理由の前置き節が終わる位置に打ちます。"}},"sample":{"type":"punctuate","slots":[11]},"tags":["comma"]},{"id":"p-122","track":1,"level":"L2","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"逆接の前置き節の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"準備は十分にしたつもりだったが本番では緊張してしまった","required":[14],"forbidden":[],"slotHints":{"14":"逆接の節が終わる位置に打ち、後半との境目を示します。"}},"sample":{"type":"punctuate","slots":[14]},"tags":["comma"]},{"id":"p-123","track":1,"level":"L2","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"長い主部の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"サークルの新入生歓迎会を担当することになった私は準備に追われている","required":[23],"forbidden":[],"slotHints":{"23":"長い修飾節を伴う主部が終わり、述部が始まる境目を示します。"}},"sample":{"type":"punctuate","slots":[23]},"tags":["comma"]},{"id":"p-124","track":1,"level":"L2","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"前置きの節の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"アルバイトを始めてから生活のリズムが整ってきた","required":[10],"forbidden":[],"slotHints":{"10":"時間的な前置きが終わる位置に打ちます。"}},"sample":{"type":"punctuate","slots":[10]},"tags":["comma"]},{"id":"p-125","track":1,"level":"L2","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"誤読の恐れがない文です。不要な読点は打たないでください。","payload":{"type":"punctuate","text":"私は毎週水曜日にゼミに参加している","required":[],"forbidden":[1,7],"slotHints":{"1":"短い主語の後に読点は不要です。","7":"誤読の恐れがなく、ここも不要です。"}},"sample":{"type":"punctuate","slots":[]},"tags":["comma"]},{"id":"p-126","track":1,"level":"L2","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"誤読の恐れがない文です。不要な読点は打たないでください。","payload":{"type":"punctuate","text":"彼は約束を必ず守る誠実な人だ","required":[],"forbidden":[1,8],"slotHints":{"1":"短い主語の後に読点は不要です。","8":"「守る」は「誠実な人」を修飾しており、切ると係りが切れます。"}},"sample":{"type":"punctuate","slots":[]},"tags":["comma"]},{"id":"p-127","track":1,"level":"L2","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"必要な読点だけを打ち、不要な読点は打たないでください。","payload":{"type":"punctuate","text":"雨が降っていたので試合は中止になった","required":[8],"forbidden":[1],"slotHints":{"1":"短い主語の後に読点は不要です。","8":"理由の前置き節が終わる位置に打ちます。"}},"sample":{"type":"punctuate","slots":[8]},"tags":["comma"]},{"id":"p-128","track":1,"level":"L2","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"誤読の恐れがない文です。不要な読点は打たないでください。","payload":{"type":"punctuate","text":"レポートを書き終えてから友人と映画を見に行った","required":[],"forbidden":[4,14],"slotHints":{"4":"目的語の後に読点は不要です。","14":"「友人と」は直後の動詞にかかり、切ると読みにくくなります。"}},"sample":{"type":"punctuate","slots":[]},"tags":["comma"]},{"id":"p-129","track":1,"level":"L3","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「昨日」が「返した」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"私は昨日図書館で借りた本を友人に返した","required":[3],"forbidden":[1],"slotHints":{"1":"ここで切ると「昨日図書館で借りた」という別の意味に寄ります。","3":"「昨日」を『返した』に結び付け、借りた日ではなく返した日だと示します。"}},"sample":{"type":"punctuate","slots":[3]},"tags":["comma"]},{"id":"p-130","track":1,"level":"L3","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「静かに」が「近づいた」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"彼女は静かに泣いている友人にそっと近づいた","required":[5],"forbidden":[2],"slotHints":{"2":"ここで切ると「友人が静かに泣いている」という別の意味に寄ります。","5":"「静かに」を『近づいた』に結び付けます。"}},"sample":{"type":"punctuate","slots":[5]},"tags":["comma"]},{"id":"p-131","track":1,"level":"L3","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「笑いながら」が「手を振った」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"田中さんは笑いながら走り去る友人に手を振った","required":[9],"forbidden":[4],"slotHints":{"4":"ここで切ると「友人が笑いながら走り去る」という別の意味に寄ります。","9":"「笑いながら」を『手を振った』に結び付けます。"}},"sample":{"type":"punctuate","slots":[9]},"tags":["comma"]},{"id":"p-132","track":1,"level":"L3","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「驚いて」が「見送った」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"校長は驚いて逃げ出す生徒たちを見送った","required":[5],"forbidden":[2],"slotHints":{"2":"ここで切ると「生徒たちが驚いて逃げ出す」という別の意味に寄ります。","5":"「驚いて」を『見送った』に結び付けます。"}},"sample":{"type":"punctuate","slots":[5]},"tags":["comma"]},{"id":"p-133","track":1,"level":"L3","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"必要な読点だけを打ち、不要な読点は打たないでください。","payload":{"type":"punctuate","text":"提出期限を勘違いしていたためレポートを出しそびれてしまった","required":[13],"forbidden":[4],"slotHints":{"4":"目的語の後に読点は不要です。","13":"原因の前置き節が終わる位置に打ちます。"}},"sample":{"type":"punctuate","slots":[13]},"tags":["comma"]},{"id":"p-134","track":1,"level":"L3","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"長い主部の切れ目を示す読点を1つ打ってください。","payload":{"type":"punctuate","text":"駅前に新しくできたカフェで働いている友人が私を招待してくれた","required":[20],"forbidden":[],"slotHints":{"20":"長い修飾節を伴う主部が終わり、述部が始まる境目を示します。"}},"sample":{"type":"punctuate","slots":[20]},"tags":["comma"]},{"id":"p-135","track":1,"level":"L3","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"長い主部の切れ目と、逆接の節の切れ目に読点を2つ打ってください。","payload":{"type":"punctuate","text":"この夏に参加した海外研修は準備は大変だったが得るものも多かった","required":[12,21],"forbidden":[],"slotHints":{"12":"長い主題（主部）が終わる位置に打ちます。","21":"逆接の節が終わる位置に打ちます。"}},"sample":{"type":"punctuate","slots":[12,21]},"tags":["comma"]},{"id":"p-136","track":1,"level":"L3","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"誤読の恐れがない文です。不要な読点は打たないでください。","payload":{"type":"punctuate","text":"私は毎日大学の図書館で勉強しています","required":[],"forbidden":[3,10],"slotHints":{"3":"リズムを刻むだけの読点は打ちません。","10":"場所を示す句の後に読点は不要です。"}},"sample":{"type":"punctuate","slots":[]},"tags":["comma"]},{"id":"p-137","track":1,"level":"L3","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"必要な読点だけを打ち、不要な読点は打たないでください。","payload":{"type":"punctuate","text":"課題が多くて大変だったが友人と協力して乗り切った","required":[11],"forbidden":[2,14],"slotHints":{"2":"短い主語の後に読点は不要です。","11":"逆接の節が終わる位置には読点を打ちます。","14":"「友人と」は直後の動詞にかかり、切ると読みにくくなります。"}},"sample":{"type":"punctuate","slots":[11]},"tags":["comma"]},{"id":"p-138","track":1,"level":"L4","type":"punctuate","rule_id":"comma-disambiguate","prompt":"「昨日」が「返した」にかかるように読点を打ち、誤読を招く位置には打たないでください。","payload":{"type":"punctuate","text":"私は昨日先輩から借りた参考書を図書館で返した","required":[3],"forbidden":[1,10],"slotHints":{"1":"ここで切ると「昨日先輩から借りた」という別の意味に寄ります。","3":"「昨日」を『返した』に結び付け、借りた日ではなく返した日だと示します。","10":"修飾節の途中で切ると「参考書」への係りが分断されます。"}},"sample":{"type":"punctuate","slots":[3]},"tags":["comma"]},{"id":"p-139","track":1,"level":"L4","type":"punctuate","rule_id":"comma-after-long-subject","prompt":"長い主部の切れ目と、前置きの節の切れ目に読点を2つ打ってください。","payload":{"type":"punctuate","text":"サークルの代表を務めていた私は引退した後も後輩たちから頼りにされている","required":[14,20],"forbidden":[4],"slotHints":{"4":"連体修飾の途中で切ってはいけません。","14":"長い修飾節を伴う主部が終わる位置に打ちます。","20":"時間の前置き節が終わる位置に打ちます。"}},"sample":{"type":"punctuate","slots":[14,20]},"tags":["comma"]},{"id":"p-140","track":1,"level":"L4","type":"punctuate","rule_id":"avoid-comma-overuse","prompt":"必要な読点だけを打ち、不要な読点は打たないでください。","payload":{"type":"punctuate","text":"予定が急に変わってしまったので私は楽しみにしていた旅行を来月に延期した","required":[14],"forbidden":[2,24],"slotHints":{"2":"短い主語の後に読点は不要です。","14":"理由の前置き節が終わる位置に打ちます。","24":"「楽しみにしていた」は「旅行」を修飾しており、切ると係りが分断されます。"}},"sample":{"type":"punctuate","slots":[14]},"tags":["comma"]},{"id":"s-101","track":1,"level":"L1","type":"split","rule_id":"one-idea-per-sentence","prompt":"詰め込まれた一文を、意味を保ったまま2文以上に分けてください。","payload":{"type":"split","source":"私は先週から始めた居酒屋のアルバイトが忙しくて課題をやる時間が全然ない。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["アルバイト","始め"],"label":"アルバイトを始めた"},{"keywords":["忙し","課題"],"label":"忙しくて課題の時間がない"}]},"sample":{"type":"split","sentences":["私は先週から居酒屋のアルバイトを始めた。","それが忙しくて課題をやる時間がない。"]},"tags":["split"]},{"id":"s-102","track":1,"level":"L1","type":"split","rule_id":"one-idea-per-sentence","prompt":"一文に詰め込まれた内容を、2文以上に分けてください。","payload":{"type":"split","source":"来週のゼミで私が発表するテーマはまだ資料が集まっていなくて不安だ。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["ゼミ","発表"],"label":"ゼミで発表する"},{"keywords":["資料","不安"],"label":"資料が足りず不安"}]},"sample":{"type":"split","sentences":["来週のゼミで私はあるテーマを発表する。","まだ資料が集まっておらず不安だ。"]},"tags":["split"]},{"id":"s-103","track":1,"level":"L1","type":"split","rule_id":"one-idea-per-sentence","prompt":"内容を、2文以上に分けてください。","payload":{"type":"split","source":"先生に提出した課題の締め切りを延ばしてほしいとお願いするメールを書いた。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["締め切り","延ば"],"label":"締め切りの延長を頼む"},{"keywords":["メール","先生"],"label":"先生へメールを書いた"}]},"sample":{"type":"split","sentences":["私は課題の締め切りを延ばしてほしい。","そのお願いのメールを先生に書いた。"]},"tags":["split"]},{"id":"s-104","track":1,"level":"L1","type":"split","rule_id":"subject-predicate-proximity","prompt":"主語と述語が遠い一文を、2文以上に分けてください。","payload":{"type":"split","source":"私が去年入ったテニスサークルは練習がきつくて先輩も怖いのでやめようか迷っている。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["サークル","練習"],"label":"サークルの練習がきつい"},{"keywords":["先輩","迷"],"label":"先輩が怖くて迷う"}]},"sample":{"type":"split","sentences":["去年入ったテニスサークルは練習がきつい。","先輩も怖いのでやめようか迷っている。"]},"tags":["split"]},{"id":"s-105","track":1,"level":"L1","type":"split","rule_id":"one-idea-per-sentence","prompt":"実験の記述を、2文以上に分けてください。","payload":{"type":"split","source":"今回の実験では温度を上げたら反応が速くなったので仮説は正しかったと考えられる。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["温度","反応"],"label":"温度を上げると反応が速い"},{"keywords":["仮説","正し"],"label":"仮説は正しい"}]},"sample":{"type":"split","sentences":["今回の実験では温度を上げると反応が速くなった。","したがって仮説は正しかったと考えられる。"]},"tags":["split"]},{"id":"s-106","track":1,"level":"L1","type":"split","rule_id":"one-idea-per-sentence","prompt":"就活の志望動機を、2文以上に分けてください。","payload":{"type":"split","source":"私は大学で学んだ統計の知識を活かして御社のデータ分析の仕事に貢献したいと考えている。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["統計","学"],"label":"統計を学んだ"},{"keywords":["データ","貢献"],"label":"データ分析に貢献したい"}]},"sample":{"type":"split","sentences":["私は大学で統計の知識を学んだ。","それを活かして御社のデータ分析に貢献したい。"]},"tags":["split"]},{"id":"s-107","track":1,"level":"L1","type":"split","rule_id":"subject-predicate-proximity","prompt":"一文に詰め込まれた内容を、2文以上に分けてください。","payload":{"type":"split","source":"私が働いているコンビニは深夜のシフトが人手不足で毎回とても大変だ。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["コンビニ","働"],"label":"コンビニで働いている"},{"keywords":["深夜","人手不足"],"label":"深夜が人手不足で大変"}]},"sample":{"type":"split","sentences":["私はコンビニで働いている。","深夜のシフトは人手不足で大変だ。"]},"tags":["split"]},{"id":"s-108","track":1,"level":"L1","type":"split","rule_id":"subject-predicate-proximity","prompt":"主語と述語が遠い一文を、2文以上に分けてください。","payload":{"type":"split","source":"私が履修している経済学の授業は課題が多いうえに評価も厳しいので大変だ。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["経済学","履修"],"label":"経済学を履修している"},{"keywords":["課題","評価"],"label":"課題が多く評価も厳しい"}]},"sample":{"type":"split","sentences":["私は経済学の授業を履修している。","課題が多く評価も厳しいので大変だ。"]},"tags":["split"]},{"id":"s-109","track":1,"level":"L1","type":"split","rule_id":"one-idea-per-sentence","prompt":"内容を、2文以上に分けてください。","payload":{"type":"split","source":"私が探していた専門書は図書館にはなくて結局ネットで買うことにした。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["専門書","図書館"],"label":"専門書が図書館にない"},{"keywords":["ネット","買"],"label":"ネットで買った"}]},"sample":{"type":"split","sentences":["探していた専門書は図書館になかった。","結局ネットで買うことにした。"]},"tags":["split"]},{"id":"s-110","track":1,"level":"L1","type":"split","rule_id":"one-idea-per-sentence","prompt":"グループワークの状況を、2文以上に分けてください。","payload":{"type":"split","source":"私たちの班は発表の準備が遅れていてメンバーの予定も合わないので焦っている。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["班","準備"],"label":"班の準備が遅れている"},{"keywords":["メンバー","焦"],"label":"予定が合わず焦る"}]},"sample":{"type":"split","sentences":["私たちの班は発表の準備が遅れている。","メンバーの予定も合わず焦っている。"]},"tags":["split"]},{"id":"s-111","track":1,"level":"L2","type":"split","rule_id":"nested-clause-to-independent","prompt":"入れ子になった一文を、意味を保ったまま3文に分けてください。","payload":{"type":"split","source":"私は先輩が後輩が書いた企画書を褒めていたと友人から聞いた。","minSentences":3,"maxSentenceLen":25,"requiredUnits":[{"keywords":["後輩","企画書"],"label":"後輩が企画書を書いた"},{"keywords":["先輩","褒め"],"label":"先輩がそれを褒めた"},{"keywords":["友人","聞"],"label":"私は友人から聞いた"}],"forbiddenPatterns":["先輩が後輩が"]},"sample":{"type":"split","sentences":["後輩が企画書を書いた。","先輩がそれを褒めていた。","私はそれを友人から聞いた。"]},"tags":["split"]},{"id":"s-112","track":1,"level":"L2","type":"split","rule_id":"one-idea-per-sentence","prompt":"一文に詰め込まれた内容を、2文以上に分けてください。","payload":{"type":"split","source":"アルバイトで接客の経験を積んだことが自信につながって人前で話すのが得意になった。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["接客","経験"],"label":"接客の経験を積んだ"},{"keywords":["自信","得意"],"label":"自信につながり得意になった"}]},"sample":{"type":"split","sentences":["私はアルバイトで接客の経験を積んだ。","それが自信につながり人前で話すのが得意になった。"]},"tags":["split"]},{"id":"s-113","track":1,"level":"L2","type":"split","rule_id":"one-idea-per-sentence","prompt":"レポートの状況を、2文以上に分けてください。","payload":{"type":"split","source":"レポートの締め切りが近いのに参考文献がなかなか見つからなくて全然進んでいない。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["締め切り","近"],"label":"締め切りが近い"},{"keywords":["参考文献","進"],"label":"文献が見つからず進まない"}]},"sample":{"type":"split","sentences":["レポートの締め切りが近い。","参考文献が見つからず全然進んでいない。"]},"tags":["split"]},{"id":"s-114","track":1,"level":"L2","type":"split","rule_id":"nested-clause-to-independent","prompt":"入れ子になった一文を、3文に分けてください。","payload":{"type":"split","source":"教授は私が提案したテーマが独創的だと評価してくれたと助手が教えてくれた。","minSentences":3,"maxSentenceLen":30,"requiredUnits":[{"keywords":["テーマ","提案"],"label":"私がテーマを提案した"},{"keywords":["教授","評価"],"label":"教授が評価した"},{"keywords":["助手","教え"],"label":"助手が教えてくれた"}],"forbiddenPatterns":["提案したテーマが"]},"sample":{"type":"split","sentences":["私はあるテーマを提案した。","教授はそれを独創的だと評価してくれた。","そのことを助手が教えてくれた。"]},"tags":["split"]},{"id":"s-115","track":1,"level":"L2","type":"split","rule_id":"one-idea-per-sentence","prompt":"就活の志望動機を、2文以上に分けてください。","payload":{"type":"split","source":"私は将来地方の活性化に関わる仕事がしたくて大学では地域経済を専門に勉強している。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["地方","活性化"],"label":"地方の活性化に関わりたい"},{"keywords":["地域経済","勉強"],"label":"地域経済を勉強している"}]},"sample":{"type":"split","sentences":["私は将来、地方の活性化に関わる仕事がしたい。","そのため大学では地域経済を専門に勉強している。"]},"tags":["split"]},{"id":"s-116","track":1,"level":"L2","type":"split","rule_id":"subject-predicate-proximity","prompt":"主語と述語が遠い一文を、2文以上に分けてください。","payload":{"type":"split","source":"サークルの新歓イベントは参加者が予想より多くて用意した資料が足りなくなってしまった。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["新歓","参加者"],"label":"新歓の参加者が多い"},{"keywords":["資料","足り"],"label":"資料が足りなくなった"}]},"sample":{"type":"split","sentences":["サークルの新歓イベントは参加者が予想より多かった。","用意した資料が足りなくなった。"]},"tags":["split"]},{"id":"s-117","track":1,"level":"L2","type":"split","rule_id":"one-idea-per-sentence","prompt":"内容を、2文以上に分けてください。","payload":{"type":"split","source":"先生に相談したところ研究テーマを少し絞ったほうがよいと言われたので考え直している。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["先生","相談"],"label":"先生に相談した"},{"keywords":["テーマ","絞"],"label":"テーマを絞るよう言われた"}]},"sample":{"type":"split","sentences":["私は先生に相談した。","研究テーマを絞ったほうがよいと言われ考え直している。"]},"tags":["split"]},{"id":"s-118","track":1,"level":"L2","type":"split","rule_id":"one-idea-per-sentence","prompt":"一文に詰め込まれた内容を、3文に分けてください。","payload":{"type":"split","source":"私は昨日買った参考書が難しすぎて最初の章で挫折してしまいやる気をなくした。","minSentences":3,"maxSentenceLen":25,"requiredUnits":[{"keywords":["参考書","買"],"label":"参考書を買った"},{"keywords":["難し","挫折"],"label":"難しくて挫折した"},{"keywords":["やる気"],"label":"やる気をなくした"}]},"sample":{"type":"split","sentences":["私は昨日、参考書を買った。","それが難しすぎて最初の章で挫折した。","そのためやる気をなくした。"]},"tags":["split"]},{"id":"s-119","track":1,"level":"L2","type":"split","rule_id":"one-idea-per-sentence","prompt":"対比を含む一文を、2文以上に分けてください。","payload":{"type":"split","source":"オンライン授業は通学の時間が省ける一方で集中が続かないという難点もある。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["通学","省"],"label":"通学の時間が省ける"},{"keywords":["集中","難点"],"label":"集中が続かない難点"}]},"sample":{"type":"split","sentences":["オンライン授業は通学の時間が省ける。","一方で集中が続かないという難点もある。"]},"tags":["split"]},{"id":"s-120","track":1,"level":"L2","type":"split","rule_id":"subject-predicate-proximity","prompt":"実験レポートの一文を、2文以上に分けてください。","payload":{"type":"split","source":"私が担当した実験は装置の調整に手間取って予定していた回数を測定できなかった。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["装置","調整"],"label":"装置の調整に手間取った"},{"keywords":["測定","回数"],"label":"予定の回数を測定できず"}]},"sample":{"type":"split","sentences":["私が担当した実験は装置の調整に手間取った。","予定していた回数を測定できなかった。"]},"tags":["split"]},{"id":"s-121","track":1,"level":"L2","type":"split","rule_id":"one-idea-per-sentence","prompt":"就活ESの悩みを、2文以上に分けてください。","payload":{"type":"split","source":"エントリーシートに書く自己PRの内容がありきたりで人事に響かない気がして悩んでいる。","minSentences":2,"maxSentenceLen":30,"requiredUnits":[{"keywords":["自己PR","ありきたり"],"label":"自己PRがありきたり"},{"keywords":["人事","悩"],"label":"人事に響かず悩む"}]},"sample":{"type":"split","sentences":["エントリーシートの自己PRがありきたりだ。","人事に響かない気がして悩んでいる。"]},"tags":["split"]},{"id":"s-122","track":1,"level":"L2","type":"split","rule_id":"nested-clause-to-independent","prompt":"入れ子になった一文を、3文に分けてください。","payload":{"type":"split","source":"私は同級生が留学の選考に合格したことを本人ではなく掲示板の発表で知った。","minSentences":3,"maxSentenceLen":25,"requiredUnits":[{"keywords":["同級生","合格"],"label":"同級生が選考に合格した"},{"keywords":["本人"],"label":"本人からではなく"},{"keywords":["掲示板","知"],"label":"掲示板の発表で知った"}]},"sample":{"type":"split","sentences":["同級生が留学の選考に合格した。","私はそれを本人からは聞かなかった。","掲示板の発表で知った。"]},"tags":["split"]},{"id":"s-123","track":1,"level":"L3","type":"split","rule_id":"subject-predicate-proximity","prompt":"情報が過積載の一文を、4文に分けてください。","payload":{"type":"split","source":"私は大学二年のときに参加した長期インターンで学んだプロジェクト管理の手法を今のアルバイトでも使っていて店長にも評価されている。","minSentences":4,"maxSentenceLen":35,"requiredUnits":[{"keywords":["インターン","参加"],"label":"インターンに参加した"},{"keywords":["手法","学"],"label":"手法を学んだ"},{"keywords":["アルバイト","使"],"label":"アルバイトで使っている"},{"keywords":["店長","評価"],"label":"店長に評価されている"}]},"sample":{"type":"split","sentences":["私は大学二年のとき長期インターンに参加した。","そこでプロジェクト管理の手法を学んだ。","その手法を今のアルバイトでも使っている。","店長にも評価されている。"]},"tags":["split"]},{"id":"s-124","track":1,"level":"L3","type":"split","rule_id":"one-idea-per-sentence","prompt":"原因と結果が連なった一文を、4文に分けてください。","payload":{"type":"split","source":"先週提出したレポートは締め切り前夜に急いで仕上げたせいで誤字が多く論理も飛んでいて再提出を命じられた。","minSentences":4,"maxSentenceLen":30,"requiredUnits":[{"keywords":["レポート","提出"],"label":"レポートを提出した"},{"keywords":["前夜","急"],"label":"前夜に急いで仕上げた"},{"keywords":["誤字","論理"],"label":"誤字が多く論理も飛んだ"},{"keywords":["再提出"],"label":"再提出を命じられた"}]},"sample":{"type":"split","sentences":["先週レポートを提出した。","締め切り前夜に急いで仕上げた。","そのため誤字が多く論理も飛んでいた。","再提出を命じられた。"]},"tags":["split"]},{"id":"s-125","track":1,"level":"L3","type":"split","rule_id":"nested-clause-to-independent","prompt":"二重の入れ子を含む一文を、3文に分けてください。","payload":{"type":"split","source":"私は友人が先生に勧められて応募した奨学金の面接に通ったという話を風の噂で聞いた。","minSentences":3,"maxSentenceLen":35,"requiredUnits":[{"keywords":["先生","勧め"],"label":"先生に勧められて応募した"},{"keywords":["面接","通"],"label":"面接に通った"},{"keywords":["噂","聞"],"label":"噂で聞いた"}],"forbiddenPatterns":["友人が先生に"]},"sample":{"type":"split","sentences":["友人は先生に勧められて奨学金に応募した。","その面接に友人は通った。","私はその話を風の噂で聞いた。"]},"tags":["split"]},{"id":"s-126","track":1,"level":"L3","type":"split","rule_id":"one-idea-per-sentence","prompt":"ゼミ発表の反省を、4文に分けてください。","payload":{"type":"split","source":"今回のゼミ発表では準備した資料の枚数が多すぎて時間内に説明しきれず質疑応答も十分にできなかったので次回は要点を絞りたい。","minSentences":4,"maxSentenceLen":30,"requiredUnits":[{"keywords":["資料","枚数"],"label":"資料の枚数が多すぎた"},{"keywords":["時間","説明"],"label":"時間内に説明できず"},{"keywords":["質疑応答"],"label":"質疑応答も不足した"},{"keywords":["要点","絞"],"label":"次回は要点を絞る"}]},"sample":{"type":"split","sentences":["今回のゼミ発表では資料の枚数が多すぎた。","時間内に説明しきれなかった。","質疑応答も十分にできなかった。","次回は要点を絞りたい。"]},"tags":["split"]},{"id":"s-127","track":1,"level":"L3","type":"split","rule_id":"one-idea-per-sentence","prompt":"アルバイト先の状況を、3文に分けてください。","payload":{"type":"split","source":"アルバイト先の店長が急に辞めたことで新しいシフトの調整が誰の担当かわからなくなり現場が混乱している。","minSentences":3,"maxSentenceLen":35,"requiredUnits":[{"keywords":["店長","辞め"],"label":"店長が急に辞めた"},{"keywords":["シフト","担当"],"label":"シフト調整の担当が不明"},{"keywords":["現場","混乱"],"label":"現場が混乱している"}]},"sample":{"type":"split","sentences":["アルバイト先の店長が急に辞めた。","新しいシフトの調整を誰が担当するのか分からなくなった。","そのため現場が混乱している。"]},"tags":["split"]},{"id":"s-128","track":1,"level":"L3","type":"split","rule_id":"one-idea-per-sentence","prompt":"就活の状況を、4文に分けてください。","payload":{"type":"split","source":"私が興味を持っている企業は説明会の予約がすぐ埋まってしまううえに選考も早いので情報収集を早めに始めないと乗り遅れる。","minSentences":4,"maxSentenceLen":30,"requiredUnits":[{"keywords":["興味","企業"],"label":"興味のある企業"},{"keywords":["説明会","予約"],"label":"説明会の予約が埋まる"},{"keywords":["選考","早"],"label":"選考も早い"},{"keywords":["情報収集"],"label":"情報収集を早める"}]},"sample":{"type":"split","sentences":["私が興味を持っている企業がある。","その説明会の予約はすぐ埋まる。","選考も早い。","だから情報収集を早めに始めないと乗り遅れる。"]},"tags":["split"]},{"id":"s-129","track":1,"level":"L3","type":"split","rule_id":"nested-clause-to-independent","prompt":"深い入れ子を含む一文を、3文に分けてください。","payload":{"type":"split","source":"私は後輩が委員長がイベントの予算を削ったことに不満を持っていると人づてに耳にした。","minSentences":3,"maxSentenceLen":30,"requiredUnits":[{"keywords":["委員長","予算"],"label":"委員長が予算を削った"},{"keywords":["後輩","不満"],"label":"後輩が不満を持つ"},{"keywords":["人づて","耳"],"label":"人づてに耳にした"}],"forbiddenPatterns":["後輩が委員長が"]},"sample":{"type":"split","sentences":["委員長がイベントの予算を削った。","後輩はそれに不満を持っている。","私はそれを人づてに耳にした。"]},"tags":["split"]},{"id":"s-130","track":1,"level":"L3","type":"split","rule_id":"one-idea-per-sentence","prompt":"経過を述べた一文を、4文に分けてください。","payload":{"type":"split","source":"先月から始めた早朝のジョギングは最初こそつらかったが続けるうちに体調が良くなり集中力も上がって勉強もはかどるようになった。","minSentences":4,"maxSentenceLen":30,"requiredUnits":[{"keywords":["ジョギング","始め"],"label":"ジョギングを始めた"},{"keywords":["最初","つら"],"label":"最初はつらかった"},{"keywords":["体調","集中力"],"label":"体調と集中力が改善した"},{"keywords":["勉強","はかど"],"label":"勉強もはかどる"}]},"sample":{"type":"split","sentences":["先月から早朝のジョギングを始めた。","最初はつらかった。","続けるうちに体調が良くなり集中力も上がった。","勉強もはかどるようになった。"]},"tags":["split"]},{"id":"s-131","track":1,"level":"L3","type":"split","rule_id":"subject-predicate-proximity","prompt":"主述の遠い一文を、3文に分けてください。","payload":{"type":"split","source":"研究室の先輩が実験データの整理を手伝ってくれたおかげで発表の準備が間に合い教授からも良い評価をもらえた。","minSentences":3,"maxSentenceLen":35,"requiredUnits":[{"keywords":["先輩","データ"],"label":"先輩がデータ整理を手伝った"},{"keywords":["発表","間に合"],"label":"発表準備が間に合った"},{"keywords":["教授","評価"],"label":"教授の評価をもらえた"}]},"sample":{"type":"split","sentences":["研究室の先輩が実験データの整理を手伝ってくれた。","おかげで発表の準備が間に合った。","教授からも良い評価をもらえた。"]},"tags":["split"]},{"id":"s-132","track":1,"level":"L3","type":"split","rule_id":"one-idea-per-sentence","prompt":"就活の意思決定を、4文に分けてください。","payload":{"type":"split","source":"私は志望動機を書くために企業研究をしたところ社風や事業内容が自分の価値観と合っていることがわかり応募する決心がついた。","minSentences":4,"maxSentenceLen":35,"requiredUnits":[{"keywords":["志望動機","企業研究"],"label":"志望動機のため企業研究をした"},{"keywords":["社風","事業内容"],"label":"社風や事業内容を調べた"},{"keywords":["価値観","合"],"label":"価値観と合うと分かった"},{"keywords":["応募","決心"],"label":"応募を決心した"}]},"sample":{"type":"split","sentences":["私は志望動機を書くために企業研究をした。","社風や事業内容を調べた。","それが自分の価値観と合っていると分かった。","応募する決心がついた。"]},"tags":["split"]},{"id":"s-133","track":1,"level":"L4","type":"split","rule_id":"nested-clause-to-independent","prompt":"三重に入れ子になった長文を、4文に分けてください。","payload":{"type":"split","source":"私は同じ研究室の田中が学会で発表した内容を教授が高く評価したという話をゼミの後の飲み会で先輩から聞かされて自分ももっと頑張ろうと思った。","minSentences":4,"maxSentenceLen":30,"requiredUnits":[{"keywords":["田中","学会"],"label":"田中が学会で発表した"},{"keywords":["教授","評価"],"label":"教授が高く評価した"},{"keywords":["飲み会","先輩"],"label":"飲み会で先輩から聞いた"},{"keywords":["頑張ろう"],"label":"頑張ろうと思った"}],"forbiddenPatterns":["発表した内容を教授が"]},"sample":{"type":"split","sentences":["研究室の田中が学会で発表した。","教授はその内容を高く評価した。","私はその話を飲み会で先輩から聞いた。","自分ももっと頑張ろうと思った。"]},"tags":["split"]},{"id":"s-134","track":1,"level":"L4","type":"split","rule_id":"subject-predicate-proximity","prompt":"情報が過積載の長文を、4文に分けてください。","payload":{"type":"split","source":"先週のグループワークでは私が集めた資料をもとに班長が作った発表スライドの構成が分かりにくいと他の班のメンバーから指摘されて全員で作り直すことになり徹夜した。","minSentences":4,"maxSentenceLen":35,"requiredUnits":[{"keywords":["資料","集め"],"label":"私が資料を集めた"},{"keywords":["班長","スライド"],"label":"班長がスライドを作った"},{"keywords":["構成","指摘"],"label":"構成を指摘された"},{"keywords":["作り直","徹夜"],"label":"作り直して徹夜した"}]},"sample":{"type":"split","sentences":["先週のグループワークで私は資料を集めた。","班長がそれをもとに発表スライドを作った。","その構成が分かりにくいと他の班から指摘された。","全員で作り直すことになり徹夜した。"]},"tags":["split"]},{"id":"s-135","track":1,"level":"L4","type":"split","rule_id":"one-idea-per-sentence","prompt":"長く連なった一文を、4文に分けてください。","payload":{"type":"split","source":"私が所属するサークルでは代替わりのたびに前の代が使っていた会計のやり方が引き継がれずに毎年新しい会計係が一から仕組みを作り直していて非効率だと感じている。","minSentences":4,"maxSentenceLen":35,"requiredUnits":[{"keywords":["サークル","代替わり"],"label":"サークルの代替わり"},{"keywords":["会計","引き継"],"label":"会計のやり方が引き継がれない"},{"keywords":["会計係","仕組み"],"label":"会計係が仕組みを作り直す"},{"keywords":["非効率"],"label":"非効率だと感じる"}]},"sample":{"type":"split","sentences":["私が所属するサークルでは代替わりが毎年ある。","前の代の会計のやり方が引き継がれない。","毎年新しい会計係が一から仕組みを作り直している。","私はそれを非効率だと感じている。"]},"tags":["split"]},{"id":"s-136","track":1,"level":"L4","type":"split","rule_id":"nested-clause-to-independent","prompt":"深い入れ子と情報過積載の長文を、4文に分けてください。","payload":{"type":"split","source":"私は指導教員が私の書いた草稿の結論部分が根拠に対して飛躍していると指摘したことを他のゼミ生の前で言われたので少し落ち込んだが直そうと決めた。","minSentences":4,"maxSentenceLen":35,"requiredUnits":[{"keywords":["草稿","書"],"label":"私が草稿を書いた"},{"keywords":["結論","飛躍"],"label":"結論が根拠から飛躍している"},{"keywords":["ゼミ生","前"],"label":"ゼミ生の前で言われた"},{"keywords":["落ち込","直"],"label":"落ち込んだが直そうと決めた"}],"forbiddenPatterns":["草稿の結論部分が根拠に"]},"sample":{"type":"split","sentences":["私はある草稿を書いた。","指導教員はその結論部分が根拠に対して飛躍していると指摘した。","それを他のゼミ生の前で言われた。","私は落ち込んだが直そうと決めた。"]},"tags":["split"]}]}</script>
+
+<script>
+"use strict";
+/* ========================================================================
+   判定エンジン（src/judge.ts の移植・挙動同一・純関数）
+   ======================================================================== */
+function judgeReorder(spec, order){
+  const violations=[];
+  const n=spec.segments.length; const seen=new Set(order);
+  if(order.length!==n || seen.size!==n){
+    return {correct:false,score:0,violations:[{kind:"invalid",message:"すべての語句を1回ずつ使ってください。"}]};
+  }
+  const pos=new Map(); order.forEach((s,p)=>pos.set(s,p));
+  let sat=0;
+  for(const c of spec.constraints){
+    if(pos.get(c.before)<pos.get(c.after)) sat++;
+    else violations.push({kind:"order",
+      message:c.reason?`「${spec.segments[c.before]}」は「${spec.segments[c.after]}」より前に置きます（${c.reason}）。`
+                       :`「${spec.segments[c.before]}」を「${spec.segments[c.after]}」より前に置いてください。`,
+      ref:[c.before,c.after]});
+  }
+  const total=spec.constraints.length; const score=total===0?1:sat/total;
+  let correct=score===1;
+  if(correct && spec.canonical){
+    const exact=spec.canonical.every((v,i)=>order[i]===v);
+    if(!exact) violations.push({kind:"alt",message:"別解として正解です（模範解答とは順序が一部異なります）。"});
+  }
+  return {correct,score,violations};
+}
+function judgePunctuate(spec,slots){
+  const violations=[]; const placed=new Set(slots);
+  const missing=spec.required.filter(s=>!placed.has(s));
+  for(const s of missing) violations.push({kind:"missing-comma",
+    message:spec.slotHints&&spec.slotHints[s]?`ここに読点が必要です：${spec.slotHints[s]}`
+      :"ここに読点を打つと係り受けが明確になります。",ref:s});
+  const extra=spec.forbidden.filter(s=>placed.has(s));
+  for(const s of extra) violations.push({kind:"extra-comma",
+    message:spec.slotHints&&spec.slotHints[s]?`この読点は不要です：${spec.slotHints[s]}`
+      :"この読点はかえって読みにくくします。",ref:s});
+  const checks=spec.required.length+spec.forbidden.length;
+  const failed=missing.length+extra.length;
+  const score=checks===0?1:(checks-failed)/checks;
+  return {correct:failed===0,score,violations};
+}
+function judgeSplit(spec,sentences){
+  const violations=[]; const cleaned=sentences.map(s=>s.trim()).filter(s=>s.length>0);
+  if(cleaned.length<spec.minSentences)
+    violations.push({kind:"too-few",message:`${spec.minSentences}文以上に分けてください（現在 ${cleaned.length} 文）。`});
+  if(spec.maxSentenceLen){
+    cleaned.forEach((s,i)=>{
+      const len=s.replace(/[。、\s]/g,"").length;
+      if(len>spec.maxSentenceLen) violations.push({kind:"too-long",message:`${i+1}文目が長すぎます。さらに短く分けましょう。`,ref:i});
+    });
+  }
+  const joined=cleaned.join(" ");
+  for(const unit of spec.requiredUnits){
+    const covered=cleaned.some(s=>unit.keywords.every(k=>s.includes(k)));
+    if(!covered){
+      const somewhere=unit.keywords.every(k=>joined.includes(k));
+      violations.push({kind:"missing-unit",
+        message:somewhere?`「${unit.label}」の情報が複数文に散っています。1文にまとめましょう。`
+                         :`「${unit.label}」の情報が抜けています。`});
+    }
+  }
+  if(spec.forbiddenPatterns){
+    for(const pat of spec.forbiddenPatterns)
+      if(cleaned.some(s=>s.includes(pat)))
+        violations.push({kind:"forbidden",message:`「${pat}」という入れ子表現が残っています。分解しきれていません。`});
+  }
+  const totalChecks=1+spec.requiredUnits.length+((spec.forbiddenPatterns&&spec.forbiddenPatterns.length)||0);
+  const failedCat=(cleaned.length<spec.minSentences?1:0)
+    +spec.requiredUnits.filter(u=>!cleaned.some(s=>u.keywords.every(k=>s.includes(k)))).length
+    +((spec.forbiddenPatterns&&spec.forbiddenPatterns.filter(p=>cleaned.some(s=>s.includes(p))).length)||0);
+  const score=Math.max(0,(totalChecks-failedCat)/totalChecks);
+  return {correct:violations.length===0,score,violations};
+}
+function judge(spec,res){
+  if(spec.type==="reorder"&&res.type==="reorder") return judgeReorder(spec,res.order);
+  if(spec.type==="punctuate"&&res.type==="punctuate") return judgePunctuate(spec,res.slots);
+  if(spec.type==="split"&&res.type==="split") return judgeSplit(spec,res.sentences);
+  return {correct:false,score:0,violations:[{kind:"type-mismatch",message:"解答形式が課題と一致しません。"}]};
+}
+
+/* ========================================================================
+   データ・状態
+   ======================================================================== */
+const DATA = JSON.parse(document.getElementById("app-data").textContent);
+const RULES = DATA.rules; const EXERCISES = DATA.exercises;
+const LEVELS = ["L1","L2","L3","L4"];
+const TYPE_LABEL = {reorder:"並べ替え",punctuate:"読点",split:"分解"};
+const STORE_KEY = "jp-writing-track1-v1";
+
+const defaultState = ()=>({
+  mastery:{},                 // ruleId -> 0..1 (EWMA)
+  seenCount:{},               // ruleId -> 回数
+  recentByLevel:{L1:[],L2:[],L3:[],L4:[]}, // 直近正誤(最大10)
+  unlocked:{L1:true,L2:false,L3:false,L4:false},
+  totalAnswered:0, totalCorrect:0,
+  lastId:null,
+  filterType:"all"
+});
+let state = load();
+function load(){
+  try{ const s=JSON.parse(localStorage.getItem(STORE_KEY)); if(s&&s.mastery) return Object.assign(defaultState(),s);}catch(e){}
+  return defaultState();
+}
+function save(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(state)); }catch(e){} }
+
+/* ルール習熟度: EWMA。初期は0.35(未学習寄り) */
+function masteryOf(rid){ return rid in state.mastery ? state.mastery[rid] : 0.35; }
+function updateMastery(rid,correct){
+  const a=0.4; const prev=masteryOf(rid);
+  state.mastery[rid]=Math.max(0,Math.min(1, prev + a*((correct?1:0)-prev)));
+  state.seenCount[rid]=(state.seenCount[rid]||0)+1;
+}
+
+/* レベル解放: そのレベルで直近10問の正答率80%以上→次を解放 */
+function recordLevel(level,correct){
+  const arr=state.recentByLevel[level]; arr.push(correct?1:0);
+  while(arr.length>10) arr.shift();
+  const idx=LEVELS.indexOf(level);
+  if(idx<LEVELS.length-1 && arr.length>=10){
+    const acc=arr.reduce((a,b)=>a+b,0)/arr.length;
+    const next=LEVELS[idx+1];
+    if(acc>=0.8 && !state.unlocked[next]){ state.unlocked[next]=true; toast(`${next} を解放しました！`); }
+  }
+}
+
+/* ========================================================================
+   適応出題: 解放レベル内で、弱点ルールへ重み付け抽選
+   ======================================================================== */
+function candidatePool(){
+  return EXERCISES.filter(ex=>{
+    if(!state.unlocked[ex.level]) return false;
+    if(state.filterType!=="all" && ex.type!==state.filterType) return false;
+    return true;
+  });
+}
+function pickNext(){
+  let pool=candidatePool();
+  if(pool.length===0) return null;
+  if(pool.length>1 && state.lastId) pool=pool.filter(e=>e.id!==state.lastId);
+  // 重み = 弱点度(1-mastery)を主に、露出の少なさを従に
+  let total=0; const weights=pool.map(ex=>{
+    const weak=1-masteryOf(ex.rule_id);           // 0..1
+    const seen=state.seenCount[ex.rule_id]||0;
+    const w=0.15 + weak*1.6 + 1/(1+seen)*0.4;
+    total+=w; return w;
+  });
+  let r=Math.random()*total;
+  for(let i=0;i<pool.length;i++){ r-=weights[i]; if(r<=0) return pool[i]; }
+  return pool[pool.length-1];
+}
+
+/* ========================================================================
+   画面描画
+   ======================================================================== */
+const $=s=>document.querySelector(s);
+let current=null;   // 現在の課題
+let input=null;     // 現在の入力状態(タイプ別)
+let answered=false;
+
+function renderDash(){
+  const el=$("#dash");
+  const acc = state.totalAnswered? Math.round(100*state.totalCorrect/state.totalAnswered):0;
+  const lvls = LEVELS.map(l=>{
+    const on=state.unlocked[l]?"on":""; const cur=(current&&current.level===l)?"cur":"";
+    return `<span class="lvl-pill ${on} ${cur}">${l}</span>`;
+  }).join("");
+  // ルールごとの習熟度バー(登場するルールのみ)
+  const usedRules=[...new Set(EXERCISES.map(e=>e.rule_id))].filter(r=>RULES[r]);
+  const rows=usedRules.map(rid=>{
+    const m=Math.round(masteryOf(rid)*100);
+    return `<div class="m-row">
+      <span class="m-label">${RULES[rid].principle}</span>
+      <span class="m-pct">${m}%</span>
+      <div class="m-bar"><div class="m-fill" style="width:${m}%"></div></div>
+    </div>`;
+  }).join("");
+  el.innerHTML=`
+    <div class="dash-top">
+      <div class="lvl"><b>レベル</b>${lvls}</div>
+      <div class="m-pct">正答率 ${acc}%（${state.totalCorrect}/${state.totalAnswered}）</div>
+    </div>
+    <div class="mastery">${rows}</div>`;
+}
+
+function renderFilters(){
+  const el=$("#filters");
+  const types=[["all","すべて"],["reorder","並べ替え"],["punctuate","読点"],["split","分解"]];
+  el.innerHTML=types.map(([v,l])=>{
+    const cnt=EXERCISES.filter(e=>state.unlocked[e.level]&&(v==="all"||e.type===v)).length;
+    return `<button class="chip-btn ${state.filterType===v?"on":""}" data-t="${v}">${l}<span style="opacity:.6"> ${cnt}</span></button>`;
+  }).join("");
+  el.querySelectorAll(".chip-btn").forEach(b=>b.onclick=()=>{
+    state.filterType=b.dataset.t; save(); nextExercise();
+  });
+}
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+
+function renderStage(){
+  const stage=$("#stage");
+  if(!current){ stage.innerHTML=`<div class="empty">この条件の課題がありません。フィルタを変えてください。</div>`; return; }
+  const r=RULES[current.rule_id];
+  let body="";
+  if(current.type==="reorder") body=viewReorder();
+  else if(current.type==="punctuate") body=viewPunctuate();
+  else body=viewSplit();
+  stage.innerHTML=`
+    <div class="ex-meta">
+      <span class="badge type">${TYPE_LABEL[current.type]}</span>
+      <span class="badge">${current.level}</span>
+      <span class="badge">${esc(r?r.principle.slice(0,20):"")}…</span>
+    </div>
+    <p class="prompt">${esc(current.prompt)}</p>
+    <div id="inputArea">${body}</div>
+    <div class="actions" id="actions"></div>
+    <div id="resultArea"></div>`;
+  wireInput();
+  renderActions();
+}
+
+/* ---- reorder ---- */
+function viewReorder(){
+  // input.order: segment index の並び
+  const segs=input.order.map((si,pos)=>{
+    return `<div class="seg" data-pos="${pos}">
+      <button class="mv" data-dir="-1" ${pos===0?"disabled":""} aria-label="左へ">◀</button>
+      <span class="lab">${esc(current.payload.segments[si])}</span>
+      <button class="mv" data-dir="1" ${pos===input.order.length-1?"disabled":""} aria-label="右へ">▶</button>
+    </div>`;
+  }).join('<span class="arrow">›</span>');
+  return `<div class="reorder-line">${segs}<span class="arrow">→</span>
+    <span class="head-seg">${esc(current.payload.head)}</span></div>
+    <div class="hint">◀▶ で語句を動かし、自然に「${esc(current.payload.head)}」へつながる順に並べます。</div>`;
+}
+/* ---- punctuate ---- */
+function viewPunctuate(){
+  const t=current.payload.text; let html="";
+  for(let i=0;i<t.length;i++){
+    html+=`<span class="ch">${esc(t[i])}</span>`;
+    if(i<t.length-1) html+=`<span class="gap ${input.slots.has(i)?"on":""}" data-slot="${i}"></span>`;
+  }
+  return `<div class="punc" id="puncLine">${html}</div>
+    <div class="hint">文字と文字の間をクリックすると読点「、」を打てます。もう一度クリックで消えます。</div>`;
+}
+/* ---- split ---- */
+function viewSplit(){
+  return `<div class="source-box">${esc(current.payload.source)}</div>
+    <textarea class="split" id="splitBox" placeholder="1行に1文ずつ入力してください（改行で文を区切ります）。">${esc(input.text)}</textarea>
+    <div class="hint">情報のまとまりごとに文を切り、1文に1つの内容だけを入れましょう。</div>`;
+}
+
+function wireInput(){
+  if(current.type==="reorder"){
+    $("#inputArea").querySelectorAll(".mv").forEach(btn=>{
+      btn.onclick=()=>{
+        if(answered) return;
+        const pos=+btn.closest(".seg").dataset.pos; const dir=+btn.dataset.dir; const j=pos+dir;
+        if(j<0||j>=input.order.length) return;
+        const o=input.order; [o[pos],o[j]]=[o[j],o[pos]];
+        renderStage();
+      };
+    });
+  } else if(current.type==="punctuate"){
+    $("#puncLine").querySelectorAll(".gap").forEach(g=>{
+      g.onclick=()=>{
+        if(answered) return;
+        const s=+g.dataset.slot;
+        if(input.slots.has(s)) input.slots.delete(s); else input.slots.add(s);
+        g.classList.toggle("on");
+      };
+    });
+  } else {
+    const box=$("#splitBox");
+    box.oninput=()=>{ input.text=box.value; };
+  }
+}
+
+function renderActions(){
+  const a=$("#actions");
+  if(!answered){
+    a.innerHTML=`<button class="primary" id="gradeBtn">採点する</button>
+      <button class="ghost" id="skipBtn">スキップ</button>`;
+    $("#gradeBtn").onclick=grade;
+    $("#skipBtn").onclick=()=>nextExercise();
+  }else{
+    a.innerHTML=`<button class="primary" id="nextBtn">次の問題へ</button>
+      <button class="ghost" id="retryBtn">もう一度</button>`;
+    $("#nextBtn").onclick=()=>nextExercise();
+    $("#retryBtn").onclick=()=>{ startExercise(current); };
+  }
+}
+
+function currentResponse(){
+  if(current.type==="reorder") return {type:"reorder",order:input.order.slice()};
+  if(current.type==="punctuate") return {type:"punctuate",slots:[...input.slots]};
+  return {type:"split",sentences:input.text.split(/\n/)};
+}
+
+function grade(){
+  if(answered) return;
+  const res=currentResponse();
+  const j=judge(current.payload,res);
+  answered=true;
+  // 記録
+  state.totalAnswered++; if(j.correct) state.totalCorrect++;
+  updateMastery(current.rule_id,j.correct);
+  recordLevel(current.level,j.correct);
+  state.lastId=current.id;
+  save();
+  renderResult(j);
+  renderActions();
+  renderDash(); renderFilters();
+  // 入力を固定（採点後は編集不可の見た目）
+}
+
+function renderResult(j){
+  const r=RULES[current.rule_id];
+  const pct=Math.round(j.score*100);
+  let vb, cls;
+  if(j.correct){ vb="正解"; cls="ok"; }
+  else if(j.score>0){ vb=`部分正解 ${pct}%`; cls="part"; }
+  else { vb="不正解"; cls="ng"; }
+  const vlist=j.violations.map(v=>`<li class="${v.kind==="alt"?"alt":""}">${esc(v.message)}</li>`).join("");
+  const sample=sampleHTML();
+  $("#resultArea").innerHTML=`
+    <div class="result">
+      <div class="verdict">
+        <span class="v-badge ${cls}">${vb}</span>
+        <span class="score-line"><span style="width:${pct}%"></span></span>
+      </div>
+      ${vlist?`<ul class="violations">${vlist}</ul>`:""}
+      ${r?`<div class="rule-box">
+        <p class="rp">原則: ${esc(r.principle)}</p>
+        <p class="re">${esc(r.explanation)}</p>
+        <p class="rs">典拠: ${esc(r.source)}</p></div>`:""}
+      <div class="sample-box">
+        <button class="ghost" id="showSample" style="padding:6px 14px;font-size:13px">模範解答を見る</button>
+        <div id="sampleWrap" style="display:none"></div>
+      </div>
+    </div>`;
+  $("#showSample").onclick=()=>{
+    const w=$("#sampleWrap");
+    if(w.style.display==="none"){ w.innerHTML=sample; w.style.display="block"; $("#showSample").textContent="模範解答を隠す"; }
+    else { w.style.display="none"; $("#showSample").textContent="模範解答を見る"; }
+  };
+}
+
+function sampleHTML(){
+  const s=current.sample;
+  if(!s) return "";
+  if(s.type==="reorder"){
+    const txt=s.order.map(i=>current.payload.segments[i]).join("")+current.payload.head;
+    return `<div class="sb-t">模範の並び</div><div class="sb-v">${esc(txt)}</div>`;
+  }
+  if(s.type==="punctuate"){
+    const t=current.payload.text; const set=new Set(s.slots); let out="";
+    for(let i=0;i<t.length;i++){ out+=t[i]; if(set.has(i)) out+="、"; }
+    return `<div class="sb-t">模範の読点位置</div><div class="sb-v">${esc(out)}</div>`;
+  }
+  const lines=s.sentences.map(x=>`<span class="s-line">${esc(x)}</span>`).join("");
+  return `<div class="sb-t">模範の分解例（別解も可）</div><div class="sb-v">${lines}</div>`;
+}
+
+/* ========================================================================
+   フロー
+   ======================================================================== */
+function startExercise(ex){
+  current=ex; answered=false;
+  if(ex.type==="reorder") input={order:ex.payload.segments.map((_,i)=>i)};
+  else if(ex.type==="punctuate") input={slots:new Set()};
+  else input={text:""};
+  // reorder は初期表示をそのまま(既にシャッフル済みの想定)。念のため一度軽く混ぜる
+  if(ex.type==="reorder") input.order=shuffleValid(ex.payload);
+  renderStage();
+  renderDash();
+}
+/* 制約に対する自明な正解表示を避けるため、制約を満たさない初期順を選ぶ（可能なら） */
+function shuffleValid(spec){
+  const base=spec.segments.map((_,i)=>i);
+  const isSolved=(o)=>{
+    const pos=new Map(); o.forEach((s,p)=>pos.set(s,p));
+    return spec.constraints.every(c=>pos.get(c.before)<pos.get(c.after));
+  };
+  let best=base.slice();
+  for(let t=0;t<12;t++){
+    const o=base.slice();
+    for(let i=o.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [o[i],o[j]]=[o[j],o[i]]; }
+    if(!isSolved(o)) return o;
+    best=o;
+  }
+  return best;
+}
+function nextExercise(){
+  const ex=pickNext();
+  if(!ex){ current=null; renderStage(); return; }
+  startExercise(ex);
+}
+
+function toast(msg){
+  const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),1800);
+}
+
+$("#resetBtn").onclick=()=>{
+  if(confirm("学習の進捗と習熟度をすべて消去します。よろしいですか？")){
+    state=defaultState(); save(); renderDash(); renderFilters(); nextExercise();
+  }
+};
+
+/* 起動 */
+if(EXERCISES.length===0){
+  $("#stage").innerHTML=`<div class="empty">課題データが読み込まれていません。</div>`;
+}else{
+  renderFilters(); nextExercise(); renderDash();
+}
+</script>
+</body>
+</html>
